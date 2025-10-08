@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-users
+  namespace: erp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nginx-users
+  template:
+    metadata:
+      labels:
+        app: nginx-users
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+          volumeMounts:
+            - name: conf
+              mountPath: /etc/nginx/conf.d
+          ports:
+            - containerPort: 80
+      volumes:
+        - name: conf
+          configMap:
+            name: users-nginx-conf
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: users-web
+  namespace: erp
+spec:
+  selector:
+    app: nginx-users
+  ports:
+    - port: 80
+      targetPort: 80
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: users-nginx-conf
+  namespace: erp
+data:
+  default.conf: |
+    server {
+      listen 80;
+      root /var/www/html/public;
+      index index.php index.html;
+      location / {
+        try_files $uri $uri/ /index.php?$query_string;
+      }
+      location ~ \.php$ {
+        include fastcgi_params;
+        fastcgi_pass api-users.erp.svc.cluster.local:9000;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_param PATH_INFO $fastcgi_path_info;
+      }
+    }

@@ -1,0 +1,113 @@
+%% Mermaid diagram for ERP microservices architecture
+flowchart LR
+    subgraph Client
+        Web[Web App]
+        Mobile[Mobile App]
+    end
+
+    Client -->|HTTPS| APIGW[API Gateway / Ingress]
+
+    subgraph Platform
+        subgraph ServiceMesh[Service Mesh]
+            direction LR
+            APIGW --> Auth
+            APIGW --> Users
+            APIGW --> Depts
+            APIGW --> Chat
+            APIGW --> Time
+            APIGW --> Config
+
+            Auth <--> Users
+            Users <--> Depts
+            Chat <--> Users
+            Time <--> Users
+        end
+
+        subgraph Async[Messaging/Event Bus]
+            MQ[(Kafka/RabbitMQ)]
+        end
+
+        subgraph Observability
+            Logs[(Logs)]
+            Metrics[(Metrics)]
+            Traces[(Traces)]
+        end
+
+        subgraph Infra
+            Cache[(Redis)]
+            Storage[(Object Storage/S3)]
+            Registry[(Schema/Config Registry)]
+            Discovery[(Service Discovery)]
+        end
+    end
+
+    %% Services
+    Auth[[Auth Service]]
+    Users[[Users Service]]
+    Depts[[Departments Service]]
+    Chat[[Chat Service]]
+    Time[[Timekeeping Service]]
+    Config[[Global Config Service]]
+
+    %% Datastores per service
+    AuthDB[(Auth DB)]
+    UsersDB[(Users DB)]
+    DeptsDB[(Departments DB)]
+    ChatDB[(Chat DB)]
+    TimeDB[(Timekeeping DB)]
+    ConfigDB[(Config DB)]
+
+    %% Data flow
+    Auth --> AuthDB
+    Users --> UsersDB
+    Depts --> DeptsDB
+    Chat --> ChatDB
+    Time --> TimeDB
+    Config --> ConfigDB
+
+    %% Async events
+    Users -- user.created --> MQ
+    Depts -- department.updated --> MQ
+    Time -- timesheet.closed --> MQ
+    Chat -- message.posted --> MQ
+
+    MQ -- consume --> Chat
+    MQ -- consume --> Time
+    MQ -- consume --> Users
+
+    %% Observability wiring
+    APIGW --> Logs
+    Auth --> Logs
+    Users --> Logs
+    Depts --> Logs
+    Chat --> Logs
+    Time --> Logs
+    Config --> Logs
+
+    APIGW --> Metrics
+    Auth --> Metrics
+    Users --> Metrics
+    Depts --> Metrics
+    Chat --> Metrics
+    Time --> Metrics
+    Config --> Metrics
+
+    APIGW --> Traces
+    Auth --> Traces
+    Users --> Traces
+    Depts --> Traces
+    Chat --> Traces
+    Time --> Traces
+    Config --> Traces
+
+    %% Cross-cutting
+    APIGW --> Cache
+    Auth --> Discovery
+    Users --> Discovery
+    Depts --> Discovery
+    Chat --> Discovery
+    Time --> Discovery
+    Config --> Discovery
+
+    Config --> Registry
+    APIGW --> Registry

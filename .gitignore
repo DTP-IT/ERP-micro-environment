@@ -1,0 +1,19 @@
+# Ignore all contents of service subfolders
+services/api-users/*
+services/api-departments/*
+services/api-chat/*
+services/api-timekeeping/*
+services/fe-users/*
+services/fe-departments/*
+services/fe-chat/*
+services/fe-timekeeping/*
+
+# But keep the empty folders
+!services/api-users/.gitkeep
+!services/api-departments/.gitkeep
+!services/api-chat/.gitkeep
+!services/api-timekeeping/.gitkeep
+!services/fe-users/.gitkeep
+!services/fe-departments/.gitkeep
+!services/fe-chat/.gitkeep
+!services/fe-timekeeping/.gitkeep

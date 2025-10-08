@@ -1,0 +1,12 @@
+-- Create ERP databases and user
+CREATE DATABASE IF NOT EXISTS users CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE IF NOT EXISTS departments CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE IF NOT EXISTS chat CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE IF NOT EXISTS timekeeping CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+CREATE USER IF NOT EXISTS 'erp'@'%' IDENTIFIED BY 'erp123';
+GRANT ALL PRIVILEGES ON users.* TO 'erp'@'%';
+GRANT ALL PRIVILEGES ON departments.* TO 'erp'@'%';
+GRANT ALL PRIVILEGES ON chat.* TO 'erp'@'%';
+GRANT ALL PRIVILEGES ON timekeeping.* TO 'erp'@'%';
+FLUSH PRIVILEGES;
