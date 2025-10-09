@@ -1,0 +1,137 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: erp-apis
+  namespace: erp
+  annotations:
+    kubernetes.io/ingress.class: traefik
+spec:
+  tls:
+    - hosts:
+        - api.users.erp.example.com
+        - api.departments.erp.example.com
+        - api.chat.erp.example.com
+        - api.timekeeping.erp.example.com
+      secretName: wildcard-erp-tls
+  rules:
+    - host: api.users.erp.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: users-web
+                port:
+                  number: 80
+    - host: api.departments.erp.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: departments-web
+                port:
+                  number: 80
+    - host: api.chat.erp.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: chat-web
+                port:
+                  number: 80
+    - host: api.timekeeping.erp.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: timekeeping-web
+                port:
+                  number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: erp-fe
+  namespace: erp
+  annotations:
+    kubernetes.io/ingress.class: traefik
+spec:
+  tls:
+    - hosts:
+        - users.erp.example.com
+        - departments.erp.example.com
+        - chat.erp.example.com
+        - timekeeping.erp.example.com
+      secretName: wildcard-erp-tls
+  rules:
+    - host: users.erp.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: users-fe
+                port:
+                  number: 80
+    - host: departments.erp.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: departments-fe
+                port:
+                  number: 80
+    - host: chat.erp.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: chat-fe
+                port:
+                  number: 80
+    - host: timekeeping.erp.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: timekeeping-fe
+                port:
+                  number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: erp-auth
+  namespace: erp
+  annotations:
+    kubernetes.io/ingress.class: traefik
+spec:
+  tls:
+    - hosts:
+        - auth.erp.example.com
+      secretName: wildcard-erp-tls
+  rules:
+    - host: auth.erp.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: keycloak
+                port:
+                  number: 8081

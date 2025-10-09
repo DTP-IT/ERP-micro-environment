@@ -11,7 +11,7 @@ This repository provides a development-ready Docker setup for:
 - Docker Desktop (Windows)
 - Ensure `*.localhost` domains resolve. Traefik uses host-based routing.
 
-## Quick start
+## Quick start (local)
 1. Start stack
    - docker compose up -d --build
 2. Open services
@@ -26,6 +26,24 @@ This repository provides a development-ready Docker setup for:
     - FE Departments: http://departments.localhost
     - FE Chat: http://chat.localhost
     - FE Timekeeping: http://timekeeping.localhost
+
+## Multi-environment overlays
+We provide docker compose overlays for dev, staging, and prod. Set BASE_DOMAIN in the corresponding .env file and use the matching overlay.
+
+- Dev
+  - Env file: .env.dev (BASE_DOMAIN=dev.localhost by default)
+  - Run: docker compose --env-file .env.dev -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+  - Notes: Traefik dashboard enabled at http://traefik.dev.localhost (path /dashboard/)
+
+- Staging
+  - Env file: .env.staging (BASE_DOMAIN=staging.localhost by default)
+  - Run: docker compose --env-file .env.staging -f docker-compose.yml -f docker-compose.staging.yml up -d --build
+  - Notes: Infra UIs (MySQL/Redis/RabbitMQ/MinIO) are not exposed; Traefik dashboard disabled.
+
+- Prod
+  - Env file: .env.prod (set BASE_DOMAIN to your public domain, e.g., erp.example.com; set LETS_ENCRYPT_EMAIL)
+  - Run: docker compose --env-file .env.prod -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+  - Notes: HTTPS enabled via Traefik + Let’s Encrypt for all routers; infra UIs not exposed; dashboard disabled.
 
 ## Initial app scaffolding
 Each service folder is empty by default. You can generate Laravel apps and Vue apps inside containers:

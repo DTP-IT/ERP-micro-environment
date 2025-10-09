@@ -1,0 +1,112 @@
+services:
+  traefik:
+    command:
+      - --api.dashboard=false
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+      - --entrypoints.websecure.address=:443
+      - --certificatesresolvers.le.acme.tlschallenge=true
+      - --certificatesresolvers.le.acme.email=${LETS_ENCRYPT_EMAIL}
+      - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - traefik_letsencrypt:/letsencrypt
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    labels:
+      - traefik.enable=true
+
+  # Never expose infra UIs in prod
+  mysql:
+    ports: []
+  redis:
+    ports: []
+  rabbitmq:
+    ports: []
+  minio:
+    ports: []
+
+  keycloak:
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.auth-prod.rule=Host(`auth.${BASE_DOMAIN}`)
+      - traefik.http.routers.auth-prod.entrypoints=web,websecure
+      - traefik.http.routers.auth-prod.tls.certresolver=le
+      - traefik.http.services.auth.loadbalancer.server.port=8081
+
+  nginx-users:
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.api-users-prod.rule=Host(`api.users.${BASE_DOMAIN}`)
+      - traefik.http.routers.api-users-prod.entrypoints=web,websecure
+      - traefik.http.routers.api-users-prod.tls.certresolver=le
+      - traefik.http.services.api-users.loadbalancer.server.port=80
+
+  nginx-departments:
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.api-departments-prod.rule=Host(`api.departments.${BASE_DOMAIN}`)
+      - traefik.http.routers.api-departments-prod.entrypoints=web,websecure
+      - traefik.http.routers.api-departments-prod.tls.certresolver=le
+      - traefik.http.services.api-departments.loadbalancer.server.port=80
+
+  nginx-chat:
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.api-chat-prod.rule=Host(`api.chat.${BASE_DOMAIN}`)
+      - traefik.http.routers.api-chat-prod.entrypoints=web,websecure
+      - traefik.http.routers.api-chat-prod.tls.certresolver=le
+      - traefik.http.services.api-chat.loadbalancer.server.port=80
+
+  nginx-timekeeping:
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.api-timekeeping-prod.rule=Host(`api.timekeeping.${BASE_DOMAIN}`)
+      - traefik.http.routers.api-timekeeping-prod.entrypoints=web,websecure
+      - traefik.http.routers.api-timekeeping-prod.tls.certresolver=le
+      - traefik.http.services.api-timekeeping.loadbalancer.server.port=80
+
+  fe-users:
+    environment:
+      VITE_API_BASE: https://api.users.${BASE_DOMAIN}
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.fe-users-prod.rule=Host(`users.${BASE_DOMAIN}`)
+      - traefik.http.routers.fe-users-prod.entrypoints=web,websecure
+      - traefik.http.routers.fe-users-prod.tls.certresolver=le
+      - traefik.http.services.fe-users.loadbalancer.server.port=5173
+
+  fe-departments:
+    environment:
+      VITE_API_BASE: https://api.departments.${BASE_DOMAIN}
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.fe-departments-prod.rule=Host(`departments.${BASE_DOMAIN}`)
+      - traefik.http.routers.fe-departments-prod.entrypoints=web,websecure
+      - traefik.http.routers.fe-departments-prod.tls.certresolver=le
+      - traefik.http.services.fe-departments.loadbalancer.server.port=5173
+
+  fe-chat:
+    environment:
+      VITE_API_BASE: https://api.chat.${BASE_DOMAIN}
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.fe-chat-prod.rule=Host(`chat.${BASE_DOMAIN}`)
+      - traefik.http.routers.fe-chat-prod.entrypoints=web,websecure
+      - traefik.http.routers.fe-chat-prod.tls.certresolver=le
+      - traefik.http.services.fe-chat.loadbalancer.server.port=5173
+
+  fe-timekeeping:
+    environment:
+      VITE_API_BASE: https://api.timekeeping.${BASE_DOMAIN}
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.fe-timekeeping-prod.rule=Host(`timekeeping.${BASE_DOMAIN}`)
+      - traefik.http.routers.fe-timekeeping-prod.entrypoints=web,websecure
+      - traefik.http.routers.fe-timekeeping-prod.tls.certresolver=le
+      - traefik.http.services.fe-timekeeping.loadbalancer.server.port=5173
+
+volumes:
+  traefik_letsencrypt:

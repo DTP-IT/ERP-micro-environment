@@ -1,0 +1,119 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: erp-apis
+  namespace: erp
+  annotations:
+    kubernetes.io/ingress.class: traefik
+spec:
+  rules:
+    - host: api.users.staging.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: users-web
+                port:
+                  number: 80
+    - host: api.departments.staging.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: departments-web
+                port:
+                  number: 80
+    - host: api.chat.staging.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: chat-web
+                port:
+                  number: 80
+    - host: api.timekeeping.staging.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: timekeeping-web
+                port:
+                  number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: erp-fe
+  namespace: erp
+  annotations:
+    kubernetes.io/ingress.class: traefik
+spec:
+  rules:
+    - host: users.staging.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: users-fe
+                port:
+                  number: 80
+    - host: departments.staging.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: departments-fe
+                port:
+                  number: 80
+    - host: chat.staging.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: chat-fe
+                port:
+                  number: 80
+    - host: timekeeping.staging.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: timekeeping-fe
+                port:
+                  number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: erp-auth
+  namespace: erp
+  annotations:
+    kubernetes.io/ingress.class: traefik
+spec:
+  rules:
+    - host: auth.staging.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: keycloak
+                port:
+                  number: 8081
