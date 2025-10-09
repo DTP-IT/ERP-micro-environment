@@ -3,9 +3,8 @@ kind: Ingress
 metadata:
   name: erp-apis
   namespace: erp
-  annotations:
-    kubernetes.io/ingress.class: traefik
 spec:
+  ingressClassName: traefik
   tls:
     - hosts:
         - api.users.erp.example.com
@@ -60,9 +59,8 @@ kind: Ingress
 metadata:
   name: erp-fe
   namespace: erp
-  annotations:
-    kubernetes.io/ingress.class: traefik
 spec:
+  ingressClassName: traefik
   tls:
     - hosts:
         - users.erp.example.com
@@ -117,9 +115,8 @@ kind: Ingress
 metadata:
   name: erp-auth
   namespace: erp
-  annotations:
-    kubernetes.io/ingress.class: traefik
 spec:
+  ingressClassName: traefik
   tls:
     - hosts:
         - auth.erp.example.com

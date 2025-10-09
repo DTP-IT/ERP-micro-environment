@@ -1,0 +1,615 @@
+# APIs
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-users
+  namespace: erp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api-users
+  template:
+    metadata:
+      labels:
+        app: api-users
+    spec:
+      containers:
+        - name: php-fpm
+          image: api-users:dev
+          imagePullPolicy: Never
+          env:
+            - name: APP_NAME
+              value: users
+            - name: APP_ENV
+              value: local
+            - name: APP_KEY
+              value: base64:1EvEUKtkffWcDX0rXxo71y4B9GcYauaMtBJjmBB5GGs=
+            - name: APP_DEBUG
+              value: "true"
+            - name: LOG_CHANNEL
+              value: stderr
+            - name: DB_HOST
+              value: mysql
+            - name: DB_DATABASE
+              value: users
+            - name: DB_USERNAME
+              value: erp
+            - name: DB_PASSWORD
+              value: erp123
+            - name: REDIS_HOST
+              value: redis
+            - name: REDIS_PORT
+              value: "6379"
+            - name: CACHE_STORE
+              value: redis
+            - name: QUEUE_CONNECTION
+              value: redis
+            - name: SESSION_DRIVER
+              value: redis
+            - name: FILESYSTEM_DISK
+              value: s3
+            - name: AWS_ENDPOINT
+              value: http://minio:9000
+            - name: AWS_ACCESS_KEY_ID
+              value: minioadmin
+            - name: AWS_SECRET_ACCESS_KEY
+              value: minioadmin123
+            - name: AWS_DEFAULT_REGION
+              value: ap-southeast-1
+            - name: AWS_BUCKET
+              value: users-bucket
+            - name: RABBITMQ_HOST
+              value: rabbitmq
+          ports:
+            - containerPort: 9000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-users
+  namespace: erp
+spec:
+  selector:
+    app: api-users
+  ports:
+    - port: 9000
+      targetPort: 9000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-departments
+  namespace: erp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api-departments
+  template:
+    metadata:
+      labels:
+        app: api-departments
+    spec:
+      containers:
+        - name: php-fpm
+          image: your-registry/api-departments:latest
+          env:
+            - name: DB_HOST
+              value: mysql
+            - name: DB_DATABASE
+              value: departments
+            - name: DB_USERNAME
+              value: erp
+            - name: DB_PASSWORD
+              value: erp123
+            - name: REDIS_HOST
+              value: redis
+            - name: AWS_ENDPOINT
+              value: http://minio:9000
+            - name: RABBITMQ_HOST
+              value: rabbitmq
+          ports:
+            - containerPort: 9000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-departments
+  namespace: erp
+spec:
+  selector:
+    app: api-departments
+  ports:
+    - port: 9000
+      targetPort: 9000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-chat
+  namespace: erp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api-chat
+  template:
+    metadata:
+      labels:
+        app: api-chat
+    spec:
+      containers:
+        - name: php-fpm
+          image: your-registry/api-chat:latest
+          env:
+            - name: DB_HOST
+              value: mysql
+            - name: DB_DATABASE
+              value: chat
+            - name: DB_USERNAME
+              value: erp
+            - name: DB_PASSWORD
+              value: erp123
+            - name: REDIS_HOST
+              value: redis
+            - name: AWS_ENDPOINT
+              value: http://minio:9000
+            - name: RABBITMQ_HOST
+              value: rabbitmq
+          ports:
+            - containerPort: 9000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-chat
+  namespace: erp
+spec:
+  selector:
+    app: api-chat
+  ports:
+    - port: 9000
+      targetPort: 9000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-timekeeping
+  namespace: erp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api-timekeeping
+  template:
+    metadata:
+      labels:
+        app: api-timekeeping
+    spec:
+      containers:
+        - name: php-fpm
+          image: your-registry/api-timekeeping:latest
+          env:
+            - name: DB_HOST
+              value: mysql
+            - name: DB_DATABASE
+              value: timekeeping
+            - name: DB_USERNAME
+              value: erp
+            - name: DB_PASSWORD
+              value: erp123
+            - name: REDIS_HOST
+              value: redis
+            - name: AWS_ENDPOINT
+              value: http://minio:9000
+            - name: RABBITMQ_HOST
+              value: rabbitmq
+          ports:
+            - containerPort: 9000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-timekeeping
+  namespace: erp
+spec:
+  selector:
+    app: api-timekeeping
+  ports:
+    - port: 9000
+      targetPort: 9000
+---
+# Nginx per API
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-users
+  namespace: erp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nginx-users
+  template:
+    metadata:
+      labels:
+        app: nginx-users
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+          volumeMounts:
+            - name: conf
+              mountPath: /etc/nginx/conf.d
+          ports:
+            - containerPort: 80
+      volumes:
+        - name: conf
+          configMap:
+            name: users-nginx-conf
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: users-web
+  namespace: erp
+spec:
+  selector:
+    app: nginx-users
+  ports:
+    - port: 80
+      targetPort: 80
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: users-nginx-conf
+  namespace: erp
+data:
+  default.conf: |
+    server {
+      listen 80;
+      root /var/www/html/public;
+      index index.php index.html;
+      location / {
+        try_files $uri $uri/ /index.php?$query_string;
+      }
+      location ~ \.php$ {
+        include fastcgi_params;
+        fastcgi_pass api-users.erp.svc.cluster.local:9000;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_param PATH_INFO $fastcgi_path_info;
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-departments
+  namespace: erp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nginx-departments
+  template:
+    metadata:
+      labels:
+        app: nginx-departments
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+          volumeMounts:
+            - name: conf
+              mountPath: /etc/nginx/conf.d
+          ports:
+            - containerPort: 80
+      volumes:
+        - name: conf
+          configMap:
+            name: departments-nginx-conf
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: departments-web
+  namespace: erp
+spec:
+  selector:
+    app: nginx-departments
+  ports:
+    - port: 80
+      targetPort: 80
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: departments-nginx-conf
+  namespace: erp
+data:
+  default.conf: |
+    server {
+      listen 80;
+      root /var/www/html/public;
+      index index.php index.html;
+      location / {
+        try_files $uri $uri/ /index.php?$query_string;
+      }
+      location ~ \.php$ {
+        include fastcgi_params;
+        fastcgi_pass api-departments.erp.svc.cluster.local:9000;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_param PATH_INFO $fastcgi_path_info;
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-chat
+  namespace: erp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nginx-chat
+  template:
+    metadata:
+      labels:
+        app: nginx-chat
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+          volumeMounts:
+            - name: conf
+              mountPath: /etc/nginx/conf.d
+          ports:
+            - containerPort: 80
+      volumes:
+        - name: conf
+          configMap:
+            name: chat-nginx-conf
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: chat-web
+  namespace: erp
+spec:
+  selector:
+    app: nginx-chat
+  ports:
+    - port: 80
+      targetPort: 80
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: chat-nginx-conf
+  namespace: erp
+data:
+  default.conf: |
+    server {
+      listen 80;
+      root /var/www/html/public;
+      index index.php index.html;
+      location / {
+        try_files $uri $uri/ /index.php?$query_string;
+      }
+      location ~ \.php$ {
+        include fastcgi_params;
+        fastcgi_pass api-chat.erp.svc.cluster.local:9000;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_param PATH_INFO $fastcgi_path_info;
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-timekeeping
+  namespace: erp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nginx-timekeeping
+  template:
+    metadata:
+      labels:
+        app: nginx-timekeeping
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+          volumeMounts:
+            - name: conf
+              mountPath: /etc/nginx/conf.d
+          ports:
+            - containerPort: 80
+      volumes:
+        - name: conf
+          configMap:
+            name: timekeeping-nginx-conf
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: timekeeping-web
+  namespace: erp
+spec:
+  selector:
+    app: nginx-timekeeping
+  ports:
+    - port: 80
+      targetPort: 80
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: timekeeping-nginx-conf
+  namespace: erp
+data:
+  default.conf: |
+    server {
+      listen 80;
+      root /var/www/html/public;
+      index index.php index.html;
+      location / {
+        try_files $uri $uri/ /index.php?$query_string;
+      }
+      location ~ \.php$ {
+        include fastcgi_params;
+        fastcgi_pass api-timekeeping.erp.svc.cluster.local:9000;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_param PATH_INFO $fastcgi_path_info;
+      }
+    }
+---
+# FE deployments and services
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fe-users
+  namespace: erp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fe-users
+  template:
+    metadata:
+      labels:
+        app: fe-users
+    spec:
+      containers:
+        - name: fe
+          image: your-registry/fe-users:latest
+          env:
+            - name: VITE_API_BASE
+              value: http://api.users.dev.localhost
+          ports:
+            - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: users-fe
+  namespace: erp
+spec:
+  selector:
+    app: fe-users
+  ports:
+    - port: 80
+      targetPort: 80
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fe-departments
+  namespace: erp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fe-departments
+  template:
+    metadata:
+      labels:
+        app: fe-departments
+    spec:
+      containers:
+        - name: fe
+          image: your-registry/fe-departments:latest
+          env:
+            - name: VITE_API_BASE
+              value: http://api.departments.dev.localhost
+          ports:
+            - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: departments-fe
+  namespace: erp
+spec:
+  selector:
+    app: fe-departments
+  ports:
+    - port: 80
+      targetPort: 80
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fe-chat
+  namespace: erp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fe-chat
+  template:
+    metadata:
+      labels:
+        app: fe-chat
+    spec:
+      containers:
+        - name: fe
+          image: your-registry/fe-chat:latest
+          env:
+            - name: VITE_API_BASE
+              value: http://api.chat.dev.localhost
+          ports:
+            - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: chat-fe
+  namespace: erp
+spec:
+  selector:
+    app: fe-chat
+  ports:
+    - port: 80
+      targetPort: 80
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fe-timekeeping
+  namespace: erp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fe-timekeeping
+  template:
+    metadata:
+      labels:
+        app: fe-timekeeping
+    spec:
+      containers:
+        - name: fe
+          image: your-registry/fe-timekeeping:latest
+          env:
+            - name: VITE_API_BASE
+              value: http://api.timekeeping.dev.localhost
+          ports:
+            - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: timekeeping-fe
+  namespace: erp
+spec:
+  selector:
+    app: fe-timekeeping
+  ports:
+    - port: 80
+      targetPort: 80
