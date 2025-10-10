@@ -26,10 +26,52 @@ spec:
         app: jenkins
     spec:
       serviceAccountName: jenkins-deployer
+      initContainers:
+        - name: install-plugins
+          image: jenkins/jenkins:lts-jdk17
+          command: 
+            - jenkins-plugin-cli
+            - --plugins
+            - configuration-as-code:latest
+            - workflow-aggregator:latest
+            - git:latest
+            - github:latest
+            - github-branch-source:latest
+            - docker-workflow:latest
+            - kubernetes:latest
+            - job-dsl:latest
+            - credentials-binding:latest
+            - timestamper:latest
+            - blueocean:latest
+          volumeMounts:
+            - name: jenkins-home
+              mountPath: /var/jenkins_home
       containers:
         - name: jenkins
           image: jenkins/jenkins:lts-jdk17
           imagePullPolicy: IfNotPresent
+          env:
+            - name: JAVA_OPTS
+              value: "-Djenkins.install.runSetupWizard=false -Dhudson.model.DirectoryBrowserSupport.CSP= -Djenkins.CLI.disabled=false"
+            - name: CASC_JENKINS_CONFIG
+              value: "/var/jenkins_casc/jenkins-casc.yaml"
+            - name: JENKINS_ADMIN_ID
+              value: "admin"
+            - name: JENKINS_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: jenkins-secrets
+                  key: admin-password
+            - name: GITHUB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: jenkins-secrets
+                  key: github-username
+            - name: GITHUB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: jenkins-secrets
+                  key: github-token
           ports:
             - name: http
               containerPort: 8080
@@ -40,15 +82,44 @@ spec:
               cpu: "250m"
               memory: "512Mi"
             limits:
-              cpu: "1000m"
-              memory: "2Gi"
+              cpu: "2000m"
+              memory: "4Gi"
           volumeMounts:
             - name: jenkins-home
               mountPath: /var/jenkins_home
+            - name: jenkins-casc
+              mountPath: /var/jenkins_casc
+            - name: docker-sock
+              mountPath: /var/run/docker.sock
+            - name: jenkins-plugins
+              mountPath: /usr/share/jenkins/ref/plugins.txt
+              subPath: plugins.txt
+          livenessProbe:
+            httpGet:
+              path: /login
+              port: 8080
+            initialDelaySeconds: 60
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /login
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 5
       volumes:
         - name: jenkins-home
           persistentVolumeClaim:
             claimName: jenkins-pvc
+        - name: jenkins-casc
+          configMap:
+            name: jenkins-casc-config
+        - name: docker-sock
+          hostPath:
+            path: /var/run/docker.sock
+            type: Socket
+        - name: jenkins-plugins
+          configMap:
+            name: jenkins-plugins-config
 ---
 apiVersion: v1
 kind: Service
@@ -66,6 +137,110 @@ spec:
     - name: agent
       port: 50000
       targetPort: 50000
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: jenkins-plugins-config
+  namespace: erp
+data:
+  plugins.txt: |
+    configuration-as-code:latest
+    configuration-as-code-support:latest
+    workflow-aggregator:latest
+    git:latest
+    github:latest
+    github-branch-source:latest
+    pipeline-github-lib:latest
+    pipeline-stage-view:latest
+    docker-workflow:latest
+    kubernetes:latest
+    job-dsl:latest
+    build-timeout:latest
+    credentials-binding:latest
+    timestamper:latest
+    ws-cleanup:latest
+    ant:latest
+    gradle:latest
+    pipeline-maven:latest
+    ssh-slaves:latest
+    matrix-auth:latest
+    pam-auth:latest
+    ldap:latest
+    email-ext:latest
+    mailer:latest
+    blueocean:latest
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: jenkins-casc-config
+  namespace: erp
+data:
+  jenkins-casc.yaml: |
+    jenkins:
+      systemMessage: "ERP Microservices CI/CD Jenkins Server"
+      numExecutors: 2
+      scmCheckoutRetryCount: 3
+      mode: NORMAL
+      
+      securityRealm:
+        local:
+          allowsSignup: false
+          users:
+            - id: "admin"
+              password: "${JENKINS_ADMIN_PASSWORD}"
+      
+      authorizationStrategy:
+        globalMatrix:
+          permissions:
+            - "Overall/Administer:admin"
+            - "Overall/Read:authenticated"
+    
+    credentials:
+      system:
+        domainCredentials:
+          - credentials:
+              - usernamePassword:
+                  scope: GLOBAL
+                  id: "github-token"
+                  username: "${GITHUB_USERNAME}"
+                  password: "${GITHUB_TOKEN}"
+                  description: "GitHub Personal Access Token"
+              - usernamePassword:
+                  scope: GLOBAL
+                  id: "ghcr-token"
+                  username: "${GITHUB_USERNAME}"
+                  password: "${GITHUB_TOKEN}"
+                  description: "GitHub Container Registry Token"
+    
+    unclassified:
+      location:
+        url: "http://jenkins.dev.localhost/"
+        adminAddress: "admin@dtp-it.com"
+      
+      globalLibraries:
+        libraries:
+          - name: "erp-shared-pipeline"
+            defaultVersion: "develop"
+            allowVersionOverride: true
+            includeInChangesets: false
+            retriever:
+              modernSCM:
+                - git:
+                    remote: "https://github.com/DTP-IT/ERP-micro-environment.git"
+                    credentialsId: "github-token"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: jenkins-secrets
+  namespace: erp
+type: Opaque
+stringData:
+  admin-password: "admin123"
+  github-username: "your-github-username"  # Replace with actual username
+  github-token: "your-github-token"        # Replace with actual token
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress

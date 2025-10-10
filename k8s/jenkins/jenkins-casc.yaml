@@ -1,0 +1,189 @@
+jenkins:
+  systemMessage: "ERP Microservices CI/CD Jenkins Server"
+  
+  globalLibraries:
+    - name: "erp-shared-pipeline"
+      defaultVersion: "main"
+      allowVersionOverride: true
+      includeInChangesets: false
+      retriever:
+        modernSCM:
+          - git:
+              remote: "https://github.com/DTP-IT/ERP-micro-environment.git"
+              credentialsId: "github-token"
+              traits:
+                - gitBranchDiscovery
+  
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "admin"
+          password: "${JENKINS_ADMIN_PASSWORD:-admin123}"
+  
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          # GitHub credentials for repository access
+          - usernamePassword:
+              scope: GLOBAL
+              id: "github-token"
+              username: "${GITHUB_USERNAME}"
+              password: "${GITHUB_TOKEN}"
+              description: "GitHub Personal Access Token"
+          
+          # Container registry credentials
+          - usernamePassword:
+              scope: GLOBAL
+              id: "ghcr-token"
+              username: "${GITHUB_USERNAME}"
+              password: "${GITHUB_TOKEN}"
+              description: "GitHub Container Registry Token"
+          
+          # Docker Hub credentials (optional)
+          - usernamePassword:
+              scope: GLOBAL
+              id: "docker-registry"
+              username: "${DOCKER_USERNAME}"
+              password: "${DOCKER_PASSWORD}"
+              description: "Docker Hub Registry"
+          
+          # Kubernetes configuration
+          - file:
+              scope: GLOBAL
+              id: "kubeconfig"
+              fileName: "kubeconfig"
+              secretBytes: "${KUBECONFIG_BASE64}"
+              description: "Kubernetes Configuration"
+
+tool:
+  git:
+    installations:
+      - name: "Default Git"
+        home: "/usr/bin/git"
+  
+  dockerTool:
+    installations:
+      - name: "Docker"
+        home: "/usr/bin/docker"
+
+unclassified:
+  location:
+    url: "http://jenkins.dev.localhost/"
+    adminAddress: "admin@company.com"
+  
+  globalConfigFiles:
+    configs:
+      - json:
+          id: "api-users-config"
+          name: "API Users Pipeline Configuration"
+          comment: "Configuration for api-users service pipeline"
+          content: |
+            {
+              "service": "api-users",
+              "dockerfile": "docker/php/Dockerfile",
+              "buildContext": "services/api-users",
+              "registry": "ghcr.io/dtp-it",
+              "healthEndpoint": "/health",
+              "environments": {
+                "dev": {
+                  "namespace": "erp",
+                  "overlay": "dev",
+                  "autoDeployBranches": ["develop"]
+                },
+                "staging": {
+                  "namespace": "erp-staging",
+                  "overlay": "staging",
+                  "autoDeployBranches": ["staging"]
+                },
+                "prod": {
+                  "namespace": "erp-prod",
+                  "overlay": "prod",
+                  "autoDeployBranches": ["main", "master"]
+                }
+              }
+            }
+
+jobs:
+  - script: |
+      multibranchPipelineJob('api-users-pipeline') {
+        displayName('API Users Multi-branch Pipeline')
+        description('Automated CI/CD pipeline for API Users service')
+        
+        branchSources {
+          github {
+            id('api-users-source')
+            credentialsId('github-token')
+            repoOwner('DTP-IT')
+            repository('ERP-micro-environment')
+            
+            traits {
+              gitHubBranchDiscovery {
+                strategyId(1) // Exclude branches that are also filed as PRs
+              }
+              gitHubPullRequestDiscovery {
+                strategyId(1) // Merging the pull request with the current target branch revision
+              }
+              cleanBeforeCheckout()
+            }
+          }
+        }
+        
+        factory {
+          workflowBranchProjectFactory {
+            scriptPath('Jenkinsfile')
+          }
+        }
+        
+        configure { node ->
+          def traits = node / 'sources' / 'data' / 'jenkins.branch.BranchSource' / 'source' / 'traits'
+          traits << 'org.jenkinsci.plugins.github__branch__source.BranchDiscoveryTrait' {
+            strategyId(1)
+          }
+        }
+        
+        triggers {
+          githubPush()
+        }
+      }
+  
+  - script: |
+      pipelineJob('api-users-manual') {
+        displayName('API Users Manual Deploy')
+        description('Manual deployment pipeline for API Users service')
+        
+        parameters {
+          choiceParam('ENVIRONMENT', ['dev', 'staging', 'prod'], 'Target environment')
+          stringParam('IMAGE_TAG', '', 'Specific image tag to deploy (leave empty for latest)')
+          booleanParam('SKIP_TESTS', false, 'Skip test execution')
+          booleanParam('FORCE_DEPLOY', false, 'Force deployment even if tests fail')
+        }
+        
+        definition {
+          cps {
+            script('''
+              @Library('erp-shared-pipeline') _
+              
+              buildApiService([
+                service: 'api-users',
+                dockerfile: 'docker/php/Dockerfile',
+                buildContext: 'services/api-users',
+                registry: 'ghcr.io/dtp-it',
+                registryCredentials: 'ghcr-token',
+                namespace: params.ENVIRONMENT == 'prod' ? 'erp-prod' : 
+                          params.ENVIRONMENT == 'staging' ? 'erp-staging' : 'erp',
+                kubeContext: 'docker-desktop',
+                enableTests: !params.SKIP_TESTS,
+                enableSast: !params.SKIP_TESTS,
+                healthUrl: "http://api.users.${params.ENVIRONMENT}.localhost/health"
+              ])
+            ''')
+            sandbox(true)
+          }
+        }
+      }
