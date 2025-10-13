@@ -9,7 +9,8 @@ RUN apt-get update && apt-get install -y \
 # PHP extensions
 RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install pdo pdo_mysql zip gd intl opcache
-RUN pecl install redis && docker-php-ext-enable redis
+RUN pecl install redis xdebug \
+  && docker-php-ext-enable redis xdebug
 # Composer
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
@@ -23,6 +24,13 @@ RUN { \
   echo "opcache.enable=1"; \
   echo "opcache.validate_timestamps=1"; \
   echo "opcache.memory_consumption=128"; \
+  echo "; Xdebug"; \
+  echo "xdebug.mode=${XDEBUG_MODE:-develop,debug}"; \
+  echo "xdebug.start_with_request=${XDEBUG_START_WITH_REQUEST:-trigger}"; \
+  echo "xdebug.client_host=${XDEBUG_CLIENT_HOST:-host.docker.internal}"; \
+  echo "xdebug.client_port=${XDEBUG_CLIENT_PORT:-9003}"; \
+  echo "xdebug.discover_client_host=${XDEBUG_DISCOVER_CLIENT_HOST:-1}"; \
+  echo "xdebug.log_level=${XDEBUG_LOG_LEVEL:-0}"; \
 } > /usr/local/etc/php/conf.d/custom.ini
 
 # Copy app if exists, else expect bind mount

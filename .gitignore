@@ -17,3 +17,4 @@ services/fe-timekeeping/*
 !services/fe-departments/.gitkeep
 !services/fe-chat/.gitkeep
 !services/fe-timekeeping/.gitkeep
+.vscode/*

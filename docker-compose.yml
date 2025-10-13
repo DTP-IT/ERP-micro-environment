@@ -83,15 +83,19 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
-    command: ["start-dev", "--http-port=8081"]
+    command: ["start-dev", "--http-port=8081", "--import-realm"]
     environment:
-      KC_DB: dev-mem
-      KEYCLOAK_ADMIN: admin
-      KEYCLOAK_ADMIN_PASSWORD: admin123
+      KC_DB: dev-file
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin123
+      KC_HOSTNAME: auth.localhost
+      KC_PROXY: edge
     labels:
       - traefik.enable=true
       - traefik.http.routers.auth.rule=Host(`auth.localhost`)
       - traefik.http.services.auth.loadbalancer.server.port=8081
+    volumes:
+      - ./infra/keycloak:/opt/keycloak/data/import:ro
     <<: *network
 
   # APIs (Laravel 12 + PHP 8.4 FPM)
@@ -105,6 +109,12 @@ services:
       APP_ENV: local
       APP_DEBUG: "true"
       LOG_CHANNEL: stderr
+      XDEBUG_MODE: develop,debug
+      XDEBUG_START_WITH_REQUEST: trigger
+      XDEBUG_CLIENT_HOST: host.docker.internal
+      XDEBUG_CLIENT_PORT: 9003
+      XDEBUG_DISCOVER_CLIENT_HOST: 1
+      PHP_IDE_CONFIG: serverName=api-users
       DB_HOST: mysql
       DB_DATABASE: users
       DB_USERNAME: erp
@@ -143,6 +153,12 @@ services:
       APP_KEY: base64:placeholder
       APP_DEBUG: "true"
       LOG_CHANNEL: stderr
+      XDEBUG_MODE: develop,debug
+      XDEBUG_START_WITH_REQUEST: trigger
+      XDEBUG_CLIENT_HOST: host.docker.internal
+      XDEBUG_CLIENT_PORT: 9003
+      XDEBUG_DISCOVER_CLIENT_HOST: 1
+      PHP_IDE_CONFIG: serverName=api-departments
       DB_HOST: mysql
       DB_DATABASE: departments
       DB_USERNAME: erp
@@ -181,6 +197,12 @@ services:
       APP_KEY: base64:placeholder
       APP_DEBUG: "true"
       LOG_CHANNEL: stderr
+      XDEBUG_MODE: develop,debug
+      XDEBUG_START_WITH_REQUEST: trigger
+      XDEBUG_CLIENT_HOST: host.docker.internal
+      XDEBUG_CLIENT_PORT: 9003
+      XDEBUG_DISCOVER_CLIENT_HOST: 1
+      PHP_IDE_CONFIG: serverName=api-chat
       DB_HOST: mysql
       DB_DATABASE: chat
       DB_USERNAME: erp
@@ -219,6 +241,12 @@ services:
       APP_KEY: base64:placeholder
       APP_DEBUG: "true"
       LOG_CHANNEL: stderr
+      XDEBUG_MODE: develop,debug
+      XDEBUG_START_WITH_REQUEST: trigger
+      XDEBUG_CLIENT_HOST: host.docker.internal
+      XDEBUG_CLIENT_PORT: 9003
+      XDEBUG_DISCOVER_CLIENT_HOST: 1
+      PHP_IDE_CONFIG: serverName=api-timekeeping
       DB_HOST: mysql
       DB_DATABASE: timekeeping
       DB_USERNAME: erp
